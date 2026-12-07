@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.15'
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python dependencies
+        working-directory: src
+        run: uv sync --frozen
+      - name: Check Python
+        working-directory: src
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run ty check .
+          uv run pytest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Browser regression tests
+        run: |
+          (cd src && uv run uvicorn pilot_clickhouse.api:app --host 127.0.0.1 --port 18301 > /tmp/pilot-api.log 2>&1) &
+          (cd frontend && API_PROXY_TARGET=http://127.0.0.1:18301 npm run dev -- --port 15301 --strictPort > /tmp/pilot-web.log 2>&1) &
+          for i in {1..30}; do curl --fail --silent http://127.0.0.1:15301/ > /dev/null && curl --fail --silent http://127.0.0.1:18301/api/health > /dev/null && break; sleep 1; done
+          cd frontend
+          npm run test:ui

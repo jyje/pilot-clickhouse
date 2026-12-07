@@ -1,0 +1,17 @@
+[project]
+name = "pilot-clickhouse"
+version = "0.1.0"
+description = "ClickHouse extraction and analytics pilot"
+requires-python = ">=3.15,<3.16"
+dependencies = ["clickhouse-connect>=0.8", "fastapi>=0.115", "uvicorn>=0.34"]
+
+[dependency-groups]
+dev = ["httpx>=0.28", "pytest>=8", "ruff>=0.6", "ty>=0.0.82"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
